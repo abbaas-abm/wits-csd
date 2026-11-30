@@ -17,7 +17,7 @@ services:
       - REDIS_URL=redis://redis:6379
       # Keep V8's heap below the container limit so it GCs instead of being
       # OOM-killed (which shows up to nginx as an intermittent 502).
-      - NODE_OPTIONS=--max-old-space-size=1536
+      - NODE_OPTIONS=--max-old-space-size=1024
     # Published to localhost only; nginx on the host proxies to it.
     ports:
       - "127.0.0.1:3000:3000"
@@ -26,9 +26,10 @@ services:
     depends_on:
       redis:
         condition: service_healthy
-    # Pin the web process to core 0 so PDF work on core 1 never stalls SSR.
-    cpuset: "0"
-    mem_limit: 3g
+    # Sized for a 1 vCPU / 4 GB VPS (KVM 1). The web process gets the most
+    # CPU when the worker competes with it.
+    cpu_shares: 1024
+    mem_limit: 1536m
     # Run as PID 1 properly and give in-flight requests time to finish.
     init: true
     stop_grace_period: 30s
@@ -55,13 +56,13 @@ services:
       - .env
     environment:
       - REDIS_URL=redis://redis:6379
-      - NODE_OPTIONS=--max-old-space-size=1024
+      - NODE_OPTIONS=--max-old-space-size=640
     depends_on:
       redis:
         condition: service_healthy
-    # Dedicated core for pdf-lib + QR generation + Plunk delivery.
-    cpuset: "1"
-    mem_limit: 2g
+    # pdf-lib + QR generation + Plunk delivery; yields CPU to the web process.
+    cpu_shares: 512
+    mem_limit: 1g
     init: true
     stop_grace_period: 30s
     restart: unless-stopped
@@ -85,7 +86,8 @@ services:
     volumes:
       - ./deploy/backup/backup.sh:/backup.sh:ro
       - /var/backups/wits-csd:/backups
-    mem_limit: 512m
+    mem_limit: 256m
+    cpu_shares: 256
     restart: unless-stopped
     logging:
       driver: json-file
@@ -99,7 +101,7 @@ services:
     command: >
       redis-server
       --appendonly yes
-      --maxmemory 512mb
+      --maxmemory 256mb
       --maxmemory-policy noeviction
     volumes:
       - redis-data:/data

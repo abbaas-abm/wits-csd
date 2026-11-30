@@ -7,7 +7,7 @@
 # Override the defaults with VPS_HOST, VPS_USER, VPS_KEY, VPS_APP_DIR.
 set -euo pipefail
 
-VPS_HOST="${VPS_HOST:-179.198.218.121}"
+VPS_HOST="${VPS_HOST:-189.105.43.41}"
 VPS_USER="${VPS_USER:-root}"
 VPS_KEY="${VPS_KEY:-$HOME/.ssh/wits_vps}"
 VPS_APP_DIR="${VPS_APP_DIR:-/var/www/wits-csd}"
