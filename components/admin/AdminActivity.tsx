@@ -69,6 +69,20 @@ interface Person {
 const PAGE_SIZE = 50;
 const POLL_MS = 10_000;
 
+const PERIODS = [
+  { value: "all", label: "All time", hours: null },
+  { value: "30d", label: "30 days", hours: 30 * 24 },
+  { value: "7d", label: "7 days", hours: 7 * 24 },
+  { value: "24h", label: "24 hours", hours: 24 },
+] as const;
+type Period = (typeof PERIODS)[number]["value"];
+
+/** Start of the period as an ISO timestamp, or null for all time. */
+function periodStart(period: Period) {
+  const hours = PERIODS.find((p) => p.value === period)?.hours;
+  return hours ? new Date(Date.now() - hours * 60 * 60 * 1000).toISOString() : null;
+}
+
 const CATEGORIES: { value: string; label: string; icon: LucideIcon; tone: string }[] = [
   { value: "sign-in", label: "Sign-in", icon: KeyRound, tone: "bg-violet-50 text-violet-700" },
   { value: "accounts", label: "Accounts", icon: UserRound, tone: "bg-sky-50 text-sky-700" },
@@ -305,6 +319,8 @@ export function AdminActivity({
   const [searchInput, setSearchInput] = React.useState("");
   const [search, setSearch] = React.useState("");
   const [live, setLive] = React.useState(true);
+  const [period, setPeriod] = React.useState<Period>("all");
+  const periodLabel = PERIODS.find((p) => p.value === period)?.label ?? "";
 
   const peopleRef = React.useRef(people);
   React.useEffect(() => {
@@ -349,6 +365,8 @@ export function AdminActivity({
     let query = supabase.from("activity_log").select("*");
     if (category !== "all") query = query.eq("category", category);
     if (eventId !== "all") query = query.eq("event_id", eventId);
+    const since = periodStart(period);
+    if (since) query = query.gte("created_at", since);
     if (search) {
       const q = search.replace(/[,()*%]/g, " ").trim();
       const { data: matches } = await supabase
@@ -364,22 +382,24 @@ export function AdminActivity({
       query = query.or(clauses.join(","));
     }
     return { query };
-  }, [category, eventId, search]);
+  }, [category, eventId, search, period]);
 
   const loadStats = React.useCallback(async () => {
     const supabase = createClient();
-    const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    const since = periodStart(period);
     const results = await Promise.all(
-      STATS.map((stat) =>
-        supabase
+      STATS.map((stat) => {
+        let query = supabase
           .from("activity_log")
           .select("id", { count: "exact", head: true })
-          .in("action", stat.actions)
-          .gte("created_at", since),
-      ),
+          .in("action", stat.actions);
+        if (eventId !== "all") query = query.eq("event_id", eventId);
+        if (since) query = query.gte("created_at", since);
+        return query;
+      }),
     );
     setStats(results.map((r) => r.count ?? 0));
-  }, []);
+  }, [period, eventId]);
 
   // First page whenever the filters change.
   React.useEffect(() => {
@@ -486,11 +506,36 @@ export function AdminActivity({
             changes.
           </p>
         </div>
-        <label className="flex items-center gap-2 text-sm text-gray-700">
-          <span className={cn("size-2 rounded-full", live ? "animate-pulse bg-emerald-500" : "bg-gray-300")} />
-          Live
-          <Switch checked={live} onCheckedChange={setLive} />
-        </label>
+        <div className="flex flex-wrap items-center gap-3">
+          <div
+            role="radiogroup"
+            aria-label="Time period"
+            className="inline-flex rounded-lg border border-gray-200 bg-white p-0.5"
+          >
+            {PERIODS.map((p) => (
+              <button
+                key={p.value}
+                type="button"
+                role="radio"
+                aria-checked={period === p.value}
+                onClick={() => setPeriod(p.value)}
+                className={cn(
+                  "rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
+                  period === p.value
+                    ? "bg-primary text-primary-foreground"
+                    : "text-gray-600 hover:bg-gray-100",
+                )}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+          <label className="flex items-center gap-2 text-sm text-gray-700">
+            <span className={cn("size-2 rounded-full", live ? "animate-pulse bg-emerald-500" : "bg-gray-300")} />
+            Live
+            <Switch checked={live} onCheckedChange={setLive} />
+          </label>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
@@ -508,7 +553,9 @@ export function AdminActivity({
             >
               {stats ? n(stats[i]) : "–"}
             </p>
-            <p className="text-[11px] text-muted-foreground">last 24 hours</p>
+            <p className="text-[11px] text-muted-foreground">
+              {period === "all" ? "all time" : `last ${periodLabel}`}
+            </p>
           </Card>
         ))}
       </div>
