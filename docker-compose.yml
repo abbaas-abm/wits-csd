@@ -71,6 +71,28 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  # Nightly pg_dump of the Supabase database (see deploy/backup/backup.sh).
+  # Dumps land in /var/backups/wits-csd on the host, outside the app folder,
+  # so deploys never touch them.
+  backup:
+    image: postgres:17-alpine
+    container_name: conveo-backup
+    entrypoint: ["/bin/sh", "/backup.sh"]
+    environment:
+      # Only the connection string, not the app's other secrets.
+      - BACKUP_DATABASE_URL=${BACKUP_DATABASE_URL:-}
+      - BACKUP_KEEP_DAYS=${BACKUP_KEEP_DAYS:-14}
+    volumes:
+      - ./deploy/backup/backup.sh:/backup.sh:ro
+      - /var/backups/wits-csd:/backups
+    mem_limit: 512m
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"
+
   redis:
     image: redis:7-alpine
     container_name: conveo-redis

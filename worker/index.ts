@@ -109,6 +109,27 @@ const announcementWorker = new Worker<AnnouncementJob>(
   { connection, concurrency: 5 },
 );
 
+// Supabase pauses free-plan projects after a week without activity (e.g. over
+// the holidays). A tiny query twice a day keeps the project awake.
+const KEEP_AWAKE_MS = 12 * 60 * 60 * 1000;
+async function keepSupabaseAwake() {
+  try {
+    const { error } = await createAdminClient()
+      .from("events")
+      .select("id")
+      .limit(1);
+    if (error) throw error;
+    console.log("[worker] keep-awake ping ok");
+  } catch (error) {
+    console.error(
+      "[worker] keep-awake ping failed:",
+      error instanceof Error ? error.message : error,
+    );
+  }
+}
+void keepSupabaseAwake();
+const keepAwakeTimer = setInterval(keepSupabaseAwake, KEEP_AWAKE_MS);
+
 for (const worker of [
   registrationWorker,
   pledgeWorker,
@@ -130,6 +151,7 @@ console.log(
 
 async function shutdown(signal: string) {
   console.log(`[worker] received ${signal}, shutting down`);
+  clearInterval(keepAwakeTimer);
   await Promise.all([
     registrationWorker.close(),
     pledgeWorker.close(),
