@@ -6,21 +6,27 @@ import { cn, splitDuration } from "@/lib/utils";
 
 export function EventCountdown({
   initialSeconds,
+  endSeconds,
   compact = false,
   className,
 }: {
+  /** Seconds until the event starts. */
   initialSeconds: number;
+  /** Seconds until the event ends; once past, the countdown is hidden. */
+  endSeconds?: number;
   compact?: boolean;
   className?: string;
 }) {
-  const [seconds, setSeconds] = React.useState(initialSeconds);
+  const [elapsed, setElapsed] = React.useState(0);
 
   React.useEffect(() => {
-    const id = setInterval(() => {
-      setSeconds((current) => Math.max(0, current - 1));
-    }, 1000);
+    const id = setInterval(() => setElapsed((value) => value + 1), 1000);
     return () => clearInterval(id);
   }, []);
+
+  const seconds = Math.max(0, initialSeconds - elapsed);
+  const ended = endSeconds !== undefined && endSeconds - elapsed <= 0;
+  if (ended) return null;
 
   const { days, hours, minutes, seconds: secs } = splitDuration(seconds);
   const label =

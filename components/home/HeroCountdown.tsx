@@ -3,15 +3,24 @@
 import * as React from "react";
 import { splitDuration } from "@/lib/utils";
 
-export function HeroCountdown({ initialSeconds }: { initialSeconds: number }) {
-  const [seconds, setSeconds] = React.useState(initialSeconds);
+export function HeroCountdown({
+  initialSeconds,
+  endSeconds,
+}: {
+  /** Seconds until the event starts. */
+  initialSeconds: number;
+  /** Seconds until the event ends; once past, nothing is shown. */
+  endSeconds?: number;
+}) {
+  const [elapsed, setElapsed] = React.useState(0);
 
   React.useEffect(() => {
-    const id = setInterval(() => {
-      setSeconds((value) => Math.max(0, value - 1));
-    }, 1000);
+    const id = setInterval(() => setElapsed((value) => value + 1), 1000);
     return () => clearInterval(id);
   }, []);
+
+  const seconds = Math.max(0, initialSeconds - elapsed);
+  if (endSeconds !== undefined && endSeconds - elapsed <= 0) return null;
 
   if (seconds <= 0) {
     return (

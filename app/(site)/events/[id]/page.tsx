@@ -168,6 +168,7 @@ export default async function EventDetailPage(
       {event.has_information && (
         <EventCountdown
           initialSeconds={secondsUntil(event.start_date)}
+          endSeconds={secondsUntil(event.end_date)}
           compact
           className="lg:hidden"
         />
@@ -281,6 +282,7 @@ export default async function EventDetailPage(
               <div className="hidden lg:block">
                 <EventCountdown
                   initialSeconds={secondsUntil(event.start_date)}
+                  endSeconds={secondsUntil(event.end_date)}
                 />
               </div>
             )}
@@ -484,11 +486,13 @@ export default async function EventDetailPage(
             programme: event.has_programme,
             speakers: event.has_speakers,
             featured: event.has_featured,
+            media: event.has_media,
           }}
           about={event.about}
           program={program}
           speakers={speakers}
           featured={featured}
+          gallery={gallery}
           isAuthenticated={Boolean(user)}
           eventId={event.id}
         />

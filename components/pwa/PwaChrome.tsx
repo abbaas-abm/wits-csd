@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { CalendarDays, LayoutDashboard, LogOut } from "lucide-react";
+import { CalendarDays, LayoutDashboard, LogOut, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import { cn, initials } from "@/lib/utils";
@@ -25,6 +25,21 @@ export function PwaChrome() {
   const router = useRouter();
   const [profile, setProfile] = React.useState<Profile | null>(null);
   const [name, setName] = React.useState("");
+  const [refreshing, setRefreshing] = React.useState(false);
+
+  // The installed app has no browser reload button, so offer one. A full
+  // reload fetches fresh data and picks up a newly deployed version.
+  async function handleRefresh() {
+    setRefreshing(true);
+    try {
+      const registrations =
+        (await navigator.serviceWorker?.getRegistrations()) ?? [];
+      await Promise.all(registrations.map((r) => r.update().catch(() => {})));
+    } catch {
+      // Ignore: a plain reload still refreshes the page.
+    }
+    window.location.reload();
+  }
 
   // In the installed app the dashboard is home, so bounce "/" to it.
   React.useEffect(() => {
@@ -96,14 +111,25 @@ export function PwaChrome() {
             <p className="truncate text-xs text-muted-foreground">Wits CSD</p>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={handleSignOut}
-          aria-label="Sign out"
-          className="rounded-full p-2 text-gray-500 transition-colors hover:bg-slate-100 hover:text-gray-900"
-        >
-          <LogOut className="size-5" />
-        </button>
+        <div className="flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            onClick={handleRefresh}
+            disabled={refreshing}
+            aria-label="Refresh"
+            className="rounded-full p-2 text-gray-500 transition-colors hover:bg-slate-100 hover:text-gray-900 disabled:opacity-60"
+          >
+            <RefreshCw className={cn("size-5", refreshing && "animate-spin")} />
+          </button>
+          <button
+            type="button"
+            onClick={handleSignOut}
+            aria-label="Sign out"
+            className="rounded-full p-2 text-gray-500 transition-colors hover:bg-slate-100 hover:text-gray-900"
+          >
+            <LogOut className="size-5" />
+          </button>
+        </div>
       </header>
 
       <nav className="fixed inset-x-0 bottom-0 z-40 hidden border-t border-gray-200 bg-white pb-[env(safe-area-inset-bottom)] pwa:flex">

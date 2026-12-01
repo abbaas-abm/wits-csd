@@ -4,11 +4,16 @@ import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowRight, Info, Lock, X } from "lucide-react";
+import { ArrowRight, Images, Info, Lock, Play, X } from "lucide-react";
 import { cn, formatTime, initials } from "@/lib/utils";
 import { hasMarkup, sanitizeHtml } from "@/lib/rich-text";
 import { PROGRAM_BLOCK_LABELS } from "@/lib/program";
-import type { Speaker, EventFeatured } from "@/lib/types";
+import { galleryVideos, groupAlbums } from "@/lib/gallery";
+import type {
+  Speaker,
+  EventFeatured,
+  EventGalleryImage,
+} from "@/lib/types";
 import type { ProgramBlockWithSpeakers } from "@/lib/data";
 
 interface EnabledSections {
@@ -16,6 +21,7 @@ interface EnabledSections {
   programme: boolean;
   speakers: boolean;
   featured: boolean;
+  media: boolean;
 }
 
 interface EventSideTabsProps {
@@ -24,6 +30,7 @@ interface EventSideTabsProps {
   program: ProgramBlockWithSpeakers[];
   speakers: Speaker[];
   featured: EventFeatured[];
+  gallery: EventGalleryImage[];
   isAuthenticated: boolean;
   eventId: string;
 }
@@ -33,6 +40,7 @@ const SECTIONS = [
   { key: "programme", label: "Programme agenda", color: "#B8860B" },
   { key: "speakers", label: "Speakers & facilitators", color: "#003366" },
   { key: "featured", label: "Featured", color: "#B8860B" },
+  { key: "media", label: "Media", color: "#003366" },
 ] as const;
 
 type SectionKey = (typeof SECTIONS)[number]["key"];
@@ -43,6 +51,7 @@ export function EventSideTabs({
   program,
   speakers,
   featured,
+  gallery,
   isAuthenticated,
   eventId,
 }: EventSideTabsProps) {
@@ -181,6 +190,9 @@ export function EventSideTabs({
                   ))}
                 {open.key === "speakers" && <SpeakersContent speakers={speakers} />}
                 {open.key === "featured" && <FeaturedContent featured={featured} />}
+                {open.key === "media" && (
+                  <MediaContent gallery={gallery} eventId={eventId} />
+                )}
               </motion.div>
             </div>
           </motion.div>
@@ -401,5 +413,74 @@ function FeaturedContent({ featured }: { featured: EventFeatured[] }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+function MediaContent({
+  gallery,
+  eventId,
+}: {
+  gallery: EventGalleryImage[];
+  eventId: string;
+}) {
+  if (gallery.length === 0) {
+    return <Empty>Photos and videos will be shared after the event.</Empty>;
+  }
+
+  const albums = groupAlbums(gallery);
+  const videos = galleryVideos(gallery);
+  const photoCount = gallery.length - videos.length;
+  // Videos first, then one photo from each album before the rest, so the
+  // preview shows the range.
+  const picks = [
+    ...videos,
+    ...albums.map((album) => album.items[0]),
+    ...albums.flatMap((album) => album.items.slice(1)),
+  ].slice(0, 9);
+  const href = `/events/${eventId}/gallery`;
+
+  return (
+    <div>
+      <p className="text-sm text-white/80">
+        {photoCount} photo{photoCount === 1 ? "" : "s"}
+        {albums.length > 1 && ` in ${albums.length} albums`}
+        {videos.length > 0 &&
+          ` · ${videos.length} video${videos.length === 1 ? "" : "s"}`}
+      </p>
+
+      <div className="mt-4 grid grid-cols-3 gap-1.5 overflow-hidden rounded-xl">
+        {picks.map((item) => (
+          <Link
+            key={item.id}
+            href={href}
+            className="group relative aspect-square bg-black/20"
+          >
+            <Image
+              src={item.image_url}
+              alt=""
+              fill
+              sizes="(max-width: 640px) 33vw, 220px"
+              className="object-cover transition duration-500 group-hover:scale-[1.04]"
+            />
+            {item.media_type === "video" && (
+              <span className="absolute inset-0 flex items-center justify-center bg-black/30">
+                <span className="flex size-10 items-center justify-center rounded-full bg-white/90 text-primary">
+                  <Play className="size-4 fill-current" />
+                </span>
+              </span>
+            )}
+          </Link>
+        ))}
+      </div>
+
+      <Link
+        href={href}
+        className="mt-6 inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-primary transition-colors hover:bg-slate-100"
+      >
+        <Images className="size-4" />
+        Open full gallery
+        <ArrowRight className="size-4" />
+      </Link>
+    </div>
   );
 }

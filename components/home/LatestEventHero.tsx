@@ -69,7 +69,10 @@ export async function LatestEventHero() {
             </div>
 
             <div className="mt-8">
-              <HeroCountdown initialSeconds={secondsUntil(event.start_date)} />
+              <HeroCountdown
+                initialSeconds={secondsUntil(event.start_date)}
+                endSeconds={secondsUntil(event.end_date)}
+              />
             </div>
 
             <div className="mt-9">
